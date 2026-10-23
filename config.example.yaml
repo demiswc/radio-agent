@@ -98,6 +98,13 @@ sstv:
   mode: robot36               # robot36 (36 s) | martin1 (115 s)
   folder: sstv                # your own photos to send (jpg/png); none there = the built-in picture
   picture: testcard           # built-in picture: testcard | rockall
+  source: picture             # what "SSTV" sends: picture | wefax (latest NOAA weather chart for the area you name)
+
+wefax:
+  # "send me a weather fax for Biscay" – the latest radiofax chart from NOAA for that area
+  default_region: ne_atlantic # ne_atlantic nw_atlantic tropical_atlantic gulf ne_pacific nw_pacific
+                              # tropical_pacific central_pacific alaska
+  seconds: 8                  # how long a chart takes to paint
 
 cq:
   enabled: false              # the station calls CQ on its own at random intervals, pausing during a QSO

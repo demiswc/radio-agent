@@ -8,12 +8,13 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import threading
 import time
 from contextlib import contextmanager
 
-from . import agents, config, cq, radio, speech, sstv, stt, tts
+from . import agents, config, cq, radio, speech, sstv, stt, tts, wefax
 from .events import Bus, log, setup_logging
 from .sidecar import Log, over_stats, serve
 from .station import Station
@@ -118,6 +119,19 @@ class Transmitter:
         """
         threading.Thread(target=self._sstv, args=(subject,), daemon=True).start()
 
+    def sstv_ready(self, subject: str) -> bool:
+        """Can this request go straight away? A weather fax with no area waits for the agent to pick one."""
+        if not self._wants_wefax(subject):
+            return True
+        return bool(re.search(r"https?://", subject)) or wefax.names_region(subject)
+
+    def _wants_wefax(self, subject: str) -> bool:
+        if self.cfg["sstv"].get("source") == "wefax":
+            return subject.strip().lower() != "picture"
+        s = subject.strip().lower()
+        return (wefax.asks_for_wefax(subject) or s.startswith(("http://", "https://"))
+                or s.split(" ")[0] in wefax.REGIONS)
+
     def _sstv(self, subject: str) -> None:
         import os
 
@@ -125,30 +139,46 @@ class Transmitter:
         sc = self.cfg["sstv"]
         mode, play = sc["mode"], bool(sc.get("play_audio"))
         m = sstv.MODES[mode]
-        squeeze = None if play else float(sc.get("seconds") or 5)  # real audio has to take the mode's full time
+        sr = 22050
+        img = None
+        if self._wants_wefax(subject):
+            try:
+                img, caption = wefax.fetch(subject, self.cfg)
+            except Exception as e:
+                log.exception("fetching the WEFAX chart failed")
+                self.log.bus.emit("error", summary=f"WEFAX chart not available ({e}) – sending the station picture")
         try:
-            img = sstv.picture(self.cfg, mode)
+            if img is not None:  # a weather chart: fax-style signal, painted over wefax.seconds
+                seconds = float(self.cfg["wefax"].get("seconds") or 8)
+                audio = sstv.encode_wefax(np.asarray(img.convert("L")), sr, seconds)
+                info = {"label": "WEFAX RX", "mode": "WEFAX 120", "caption": caption,
+                        "header_s": sstv.WEFAX_HEADER_S, "line_s": sstv.wefax_line_seconds(img.height, seconds)}
+                prefix, play = "wefax", False  # a real fax takes ten minutes: show it, don't play it
+            else:
+                squeeze = None if play else float(sc.get("seconds") or 5)  # real audio needs the mode's full time
+                img = sstv.picture(self.cfg, mode)
+                audio = sstv.encode(np.asarray(img), mode, sr, seconds=squeeze)
+                info = {"label": "SSTV RX", "mode": m["name"], "caption": "",
+                        "header_s": sstv.HEADER_S, "line_s": sstv.line_seconds(mode, squeeze)}
+                prefix = "sstv"
             png = sstv.png_bytes(img)
             os.makedirs("logs/sstv", exist_ok=True)
-            path = os.path.join("logs", "sstv", time.strftime("sstv-%Y%m%d-%H%M%S.png"))
+            path = os.path.join("logs", "sstv", time.strftime(f"{prefix}-%Y%m%d-%H%M%S.png"))
             with open(path, "wb") as f:
                 f.write(png)
-            sr = 22050
-            audio = sstv.encode(np.asarray(img), mode, sr, seconds=squeeze)
         except Exception as e:
             log.exception("making the SSTV picture failed")
             self.log.bus.emit("error", summary=f"SSTV failed: {e}")
             return
         seconds = len(audio) / sr
         image_id = self.log.add_image(png)
-        log.info(f"📷 SSTV {subject}: {m['name']} {img.width}x{img.height}, {seconds:.1f}s"
-                 f"{' (playing audio)' if play else ''} -> {path}")
+        log.info(f"📷 {info['label']} {info['mode']} {img.width}x{img.height}, {seconds:.1f}s"
+                 f"{' (playing audio)' if play else ''} {info['caption']} -> {path}")
         reply = self.cfg["radio"].get("reply", "radio")
         with self.air:  # don't talk over our own picture
             self.log.spectrum.play(audio, sr)
-            self.log.bus.emit("sstv", id=image_id, subject=subject, mode=m["name"], seconds=seconds,
-                              header_s=sstv.HEADER_S, line_s=sstv.line_seconds(mode, squeeze),
-                              width=img.width, height=img.height, path=path, audio=play)
+            self.log.bus.emit("sstv", id=image_id, subject=subject, seconds=seconds, width=img.width,
+                              height=img.height, path=path, audio=play, **info)
             try:
                 if not play or reply == "screen" or self.cfg["radio"]["mode"] == "text":
                     time.sleep(seconds)  # the page paints it; nothing goes out
@@ -291,7 +321,8 @@ def _loop(cfg: dict, save_audio: str | None, bus: Bus, ui, rad, say) -> None:
         if sc.get("open_demo"):
             import webbrowser
             webbrowser.open(demo)
-    station = Station(cfg, agent, history, ack=lambda s: tx.send(s, final_over=False), on_sstv=tx.send_sstv)
+    station = Station(cfg, agent, history, ack=lambda s: tx.send(s, final_over=False), on_sstv=tx.send_sstv,
+                      sstv_ready=tx.sstv_ready)
     if cq.allowed(cfg):
         caller = cq.CQCaller(cfg, bus, tx.send_cq, level=lambda: history.spectrum.level)
         caller.start()

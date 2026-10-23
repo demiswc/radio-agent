@@ -157,7 +157,9 @@ class Log:
             self.talking, self.state_text = False, ""
         elif name == "sstv":
             self.sstv_until = time.time() + float(d["seconds"])
-            self.event("sstv", f"[SSTV {d['mode']} · {d['width']}×{d['height']}]",
+            what = d.get("caption") or f"{d['mode']} · {d['width']}×{d['height']}"
+            self.event("sstv", f"[{d.get('label', 'SSTV RX').split()[0]} {what}]", label=d.get("label", "SSTV RX"),
+                       caption=d.get("caption", ""),
                        **{k: d[k] for k in ("id", "mode", "seconds", "header_s", "line_s", "width", "height")})
         elif name == "cq_next":
             self.cq_next, self.cq_paused = d["at"], False

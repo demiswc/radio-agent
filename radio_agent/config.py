@@ -81,6 +81,12 @@ DEFAULTS: dict = {
         "mode": "robot36",         # robot36 (36 s) | martin1 (115 s): the audio mode when play_audio is on
         "folder": "sstv",          # your own photos to send (jpg/png); none there = the built-in picture
         "picture": "testcard",     # built-in picture when there are no photos: testcard | rockall
+        "source": "picture",       # what "SSTV" sends: picture | wefax (the latest weather chart for the area asked)
+    },
+    "wefax": {
+        "default_region": "ne_atlantic",  # when a weather fax is asked for without saying where
+        "seconds": 8,                     # how long a chart takes to paint
+        "base_url": "https://tgftp.nws.noaa.gov/fax/",  # NOAA radiofax charts, updated as they're issued
     },
     "cq": {
         "enabled": False,

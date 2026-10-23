@@ -191,6 +191,7 @@ Change `sidecar.token` from `change-me` before you put it on a network.
 | "status" | `5` | What's pending |
 | "new session" | | Forget the conversation |
 | "send me an SSTV" | | The station sends a slow-scan picture (see below) |
+| "weather fax for Biscay" | | The latest WEFAX weather chart for that area (see below) |
 | "close" / "clear" | | Close the SSTV picture |
 | "73" / "thanks for the contact" | | The station signs off: "…This is (callsign), clear." |
 | | `*PIN#` | Unlock, if `listen.pin` is set |
@@ -204,6 +205,20 @@ together until you say "over" (`listen.wait_for_over`).
   its signal on the waterfall. It sends one of your photos from `sstv/`, or a built-in test card.
   With `sstv.play_audio: true` it also plays real **Robot 36** audio, which a phone app (e.g. Robot36 on
   Android) can decode. That takes the full 36 s.
+- **WEFAX weather charts.** Ask for a weather fax, weather chart or surface analysis for somewhere
+  ("48 hour forecast for the Bay of Biscay", "wind and waves around Hawaii", "satellite picture of the
+  Caribbean"). The station downloads the newest radiofax chart for that area from
+  [NOAA's radiofax archive](https://tgftp.nws.noaa.gov/fax/). These are the same charts the US Coast
+  Guard broadcasts on HF, updated as each one is issued. The chart paints in the receiver window like
+  a fax coming in, with a fax-style signal on the waterfall.
+  - **Coverage:** the North Atlantic (east and west), the tropical Atlantic and Caribbean, the Gulf of
+    Mexico, the north-east, north-west, tropical and central Pacific, and the Arctic/Alaska.
+  - **Charts:** surface analysis, 24/48/72 hour forecasts, wind and waves, 500 mb, satellite, and
+    tropical cyclone danger areas.
+  - **Elsewhere:** for places NOAA doesn't cover, the assistant can search the web and pass a chart's
+    image address (`SSTV: https://…`).
+  - **Making it the default:** set `sstv.source: wefax` and every "SSTV" request sends a chart, for
+    `wefax.default_region` when you don't say where.
 - **CQ calling** (`cq.enabled`). The station calls CQ every 1–2 minutes when the frequency is quiet,
   stops during a QSO, and resumes 45 s after it ends. It only works with `reply: speaker` or
   `screen` unless you set `cq.on_air: true` (see the licence notes).
@@ -225,7 +240,8 @@ run-stephen.bat
 
 [`profiles/stephen-rockall.yaml`](profiles/stephen-rockall.yaml) turns the station into **Stephen**, a
 fictional theoretical physicist operating from the islet of Rockall in the North Atlantic. He has a
-dry wit, likes a cosmology aside, and sends a sunset-over-Rockall SSTV picture on request. He calls
+dry wit, likes a cosmology aside, and answers an SSTV request with the latest WEFAX weather chart
+for wherever you ask about, or his own sunset-over-Rockall picture if you ask for "a picture". He calls
 CQ when the band is quiet, and the demo screen is titled ROCKALL-X. He uses *your*
 `station.callsign` and knows `station.operator` is the person calling him. The voice he was designed
 around is DECtalk's classic "Perfect Paul" (Windows only; install notes are in the profile).
@@ -267,6 +283,8 @@ the profile and change `station.name`, `qth`, `agent.persona` (it can use `{call
   chunks of FM speech. Save the audio (`--save-audio recordings`) and compare it with what was transcribed.
 - **It triggers on noise, or never hears you:** re-run `calibrate.bat` and set `squelch_threshold`
   between the quiet level and your talking level.
+- **"WEFAX chart not available":** the PC couldn't reach tgftp.nws.noaa.gov. The station sends its own
+  picture instead.
 - **"web page not started – port 8073 is in use":** another copy is already running, or another
   program has the port. Change `sidecar.port`.
 - **Claude Code isn't found:** set `agent.claude_path` to the full path of `claude` (`claude.cmd` on Windows).
@@ -287,7 +305,8 @@ radio_agent/
   console.py   the live terminal screen
   sidecar.py   web server: phone page, demo screen, waterfall feed
   demo.html    the WSJT-X style demo screen
-  sstv.py      SSTV encoder (Robot 36, Martin M1) and built-in pictures
+  sstv.py      SSTV encoder (Robot 36, Martin M1), WEFAX-style signal, built-in pictures
+  wefax.py     latest NOAA radiofax charts by area
   cq.py        automatic CQ calling
   tts.py dtmf.py config.py
 profiles/      character profiles (stephen-rockall.yaml)

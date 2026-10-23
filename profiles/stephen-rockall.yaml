@@ -28,8 +28,14 @@ agent:
     Your callsign is {callsign}. The operator calling you is {operator}; that is their callsign, not yours.
 
 sstv:
-  picture: rockall              # say "SSTV" and he sends a sunset over Rockall (unless sstv/ has photos)
+  # Ask for an SSTV / weather fax and he shows the latest WEFAX chart for the area you name
+  # ("SSTV me the 48 hour forecast for Biscay"); say "picture" for his sunset over Rockall instead
+  source: wefax
+  picture: rockall
   seconds: 5
+
+wefax:
+  default_region: ne_atlantic   # Rockall's own waters when you don't say where
 
 cq:
   enabled: true                 # calls CQ every 1–2 minutes when the frequency's quiet; pauses during a QSO

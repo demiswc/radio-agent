@@ -65,7 +65,9 @@ def with_persona(prompt: str, cfg: dict) -> str:
     persona = (cfg["agent"].get("persona") or "").strip()
     for k, v in fields.items():
         persona = persona.replace("{" + k + "}", str(v))
-    return "\n\n".join(p for p in (prompt, SSTV_PROMPT, SIGNOFF_PROMPT, persona) if p)
+    from .wefax import prompt_help
+    sstv = prompt_help(picture_first=cfg.get("sstv", {}).get("source", "picture") != "wefax")
+    return "\n\n".join(p for p in (prompt, sstv, SIGNOFF_PROMPT, persona) if p)
 
 
 CONFIRMED_PROMPT = "The operator confirmed over the radio. Go ahead and do this now: {action}\n" \

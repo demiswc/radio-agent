@@ -102,8 +102,9 @@ def sounds_like_goodbye(text: str) -> bool:
 
 
 def wants_sstv(text: str) -> bool:
-    """'Claude, SSTV me a picture' / 'send me a slow scan of your location'."""
-    return bool(_SSTV.search(text) or _PICTURE.search(text))
+    """'Claude, SSTV me a picture' / 'send me a slow scan of your location' / 'weather fax for Biscay'."""
+    from .wefax import asks_for_wefax
+    return bool(_SSTV.search(text) or _PICTURE.search(text) or asks_for_wefax(text))
 
 
 @dataclass
